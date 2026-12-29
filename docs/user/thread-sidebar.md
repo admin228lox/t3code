@@ -39,6 +39,17 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 
 ## Sidebar layout and organization
 
+On web and desktop, the sidebar lists **Pinned** threads, a folder for each project, and **Threads without a project**. Turn off **Settings → General → Project sidebar** (per device) for the classic sidebar, which lists all threads in **Pinned**, **Active**, **Snoozed**, and **Settled**. The working section, thread groups, and boring sidebar below apply to the classic sidebar and to mobile.
+
+### Projects in the sidebar
+
+- **Add a project**: Click **+** next to **Projects** and choose a folder. A folder inside another project becomes its own project, and its agents work in that folder.
+- **Drag a thread**: Drop it in **Pinned** to pin it, on another project to move it there, on **Threads without a project** to take it out of its project, or on **Archive**. A thread whose agent is running cannot be moved or archived, and a thread can only move to projects on its own machine.
+- **Pin inside a project**: Drop a thread at the top of its folder, or choose **Pin in project** from its menu. These pins stay on this device; **Pinned** at the top syncs.
+- **Order projects**: Drag a folder by its name. This switches **Project order** to **Manual**. The **⋯** menu next to **Projects** has the other orders and collapses all folders or sections.
+
+### Threads in the sidebar
+
 - **Resize or hide** (web/desktop): Drag the sidebar's right edge past its minimum width to hide it; hover the left window edge and click or drag the handle to bring it back.
 - **Drop files onto a thread** (web/desktop): Drag files from your computer onto any thread row to open it and attach them to its composer.
 - **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). On mobile, use **Arrange threads** or **Move up / Move down** in the thread menu. Custom order syncs across devices (requires an up-to-date server).

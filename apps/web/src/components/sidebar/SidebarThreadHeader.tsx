@@ -21,6 +21,8 @@ import {
 } from "./SidebarSearchResults";
 
 export interface SidebarThreadHeaderProps {
+  /** Gives New thread a labelled row of its own above the search field. */
+  newThreadRow?: boolean;
   hasProjects: boolean;
   projectScope: ReactNode;
   onNewThread: (event: ReactMouseEvent) => void;
@@ -40,6 +42,7 @@ export interface SidebarThreadHeaderProps {
 }
 
 export function SidebarThreadHeader({
+  newThreadRow = false,
   hasProjects,
   projectScope,
   onNewThread,
@@ -62,7 +65,20 @@ export function SidebarThreadHeader({
     ? gt`New thread (${{ shortcut: newThreadShortcutLabel }})`
     : gt`New thread`;
 
-  return (
+  const newThreadTooltip = showNewThreadInProjectHint ? (
+    <span className="flex flex-col gap-0.5">
+      <span>{newThreadLabel}</span>
+      <span className="text-muted-foreground">
+        {newThreadInProjectShortcutLabel
+          ? gt`New thread in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
+          : gt`New thread in current project: Shift+click`}
+      </span>
+    </span>
+  ) : (
+    newThreadLabel
+  );
+
+  const search = (
     <div className="isolate flex items-center gap-1">
       <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70">
         <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
@@ -94,28 +110,43 @@ export function SidebarThreadHeader({
       </div>
       <div className="flex shrink-0 items-center">
         {hasProjects ? projectScope : null}
-        <SidebarHeaderIconButton
-          label={gt`New thread`}
-          tooltip={
-            showNewThreadInProjectHint ? (
-              <span className="flex flex-col gap-0.5">
-                <span>{newThreadLabel}</span>
-                <span className="text-muted-foreground">
-                  {newThreadInProjectShortcutLabel
-                    ? gt`New thread in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
-                    : gt`New thread in current project: Shift+click`}
-                </span>
-              </span>
-            ) : (
-              newThreadLabel
-            )
-          }
-          disabled={newThreadDisabled}
-          onClick={onNewThread}
-        >
-          <SquarePenIcon />
-        </SidebarHeaderIconButton>
+        {newThreadRow ? null : (
+          <SidebarHeaderIconButton
+            label={gt`New thread`}
+            tooltip={newThreadTooltip}
+            disabled={newThreadDisabled}
+            onClick={onNewThread}
+          >
+            <SquarePenIcon />
+          </SidebarHeaderIconButton>
+        )}
       </div>
+    </div>
+  );
+  if (!newThreadRow) return search;
+  return (
+    <div className="flex flex-col gap-px">
+      <SharedTooltipTrigger
+        side="right"
+        label={newThreadTooltip}
+        render={
+          <button
+            type="button"
+            disabled={newThreadDisabled}
+            onClick={onNewThread}
+            className="group/new-thread flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm font-medium text-sidebar-foreground outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-64"
+          />
+        }
+      >
+        <SquarePenIcon aria-hidden className="size-4 shrink-0 text-(--sidebar-icon-color)" />
+        <span className="min-w-0 flex-1 truncate">{gt`New thread`}</span>
+        {newThreadShortcutLabel ? (
+          <kbd className="font-sans text-xs text-sidebar-muted-foreground opacity-0 group-hover/new-thread:opacity-100 group-focus-visible/new-thread:opacity-100">
+            {newThreadShortcutLabel}
+          </kbd>
+        ) : null}
+      </SharedTooltipTrigger>
+      {search}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ClientSettings } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
@@ -36,6 +37,7 @@ const storageKey = "t3code:thread-search-history:v1";
 async function openSearchApp(
   history: ReadonlyArray<string> = [],
   options?: Parameters<typeof installFakeEnvironment>[1],
+  settings?: Partial<ClientSettings>,
 ) {
   await using stack = new AsyncDisposableStack();
   const searchHistory = useSearchQueryHistoryStore.getState();
@@ -48,7 +50,7 @@ async function openSearchApp(
       .mockResolvedValue({ status: "authenticated" }),
   );
   await page.viewport(1400, 900);
-  const screen = stack.use(await openApp(`/${ENVIRONMENT_ID}/${second.id}`));
+  const screen = stack.use(await openApp(`/${ENVIRONMENT_ID}/${second.id}`, undefined, settings));
   await vi.waitFor(() => {
     expect(screen.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${second.id}`);
   });
@@ -98,12 +100,16 @@ it("finds threads by the project group's name their rows show", async () => {
     displayName: "acme/render",
   };
   // A group takes the repository's name only once it holds a second copy.
-  const { app, search, results } = await openSearchApp([], {
-    repositoryIdentity,
-    extraProjects: [
-      { id: ProjectId.make("project-render-copy"), title: "render-copy", repositoryIdentity },
-    ],
-  });
+  const { app, search, results } = await openSearchApp(
+    [],
+    {
+      repositoryIdentity,
+      extraProjects: [
+        { id: ProjectId.make("project-render-copy"), title: "render-copy", repositoryIdentity },
+      ],
+    },
+    { sidebarProjectGroupingMode: "repository" },
+  );
   await using _app = app;
   await userEvent.fill(search, "acme");
   await expect.element(results.getByRole("option")).toHaveLength(2);
@@ -182,7 +188,7 @@ it("widens the header icon buttons' touch targets without covering each other", 
   };
   await touch(true);
   await using _touch = { [Symbol.asyncDispose]: () => touch(false) };
-  const { app } = await openSearchApp();
+  const { app } = await openSearchApp([], undefined, { projectSidebarEnabled: false });
   await using _app = app;
   const projectsLocator = page.getByRole("combobox", { name: "Projects" });
   await expect.element(projectsLocator).toBeVisible();

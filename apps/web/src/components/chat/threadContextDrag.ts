@@ -40,9 +40,18 @@ export interface ThreadContextDragGhost {
   readonly y: number;
   readonly title: string;
   readonly count: number;
+  /** What releasing here does, when the drop is not into a chat. */
+  readonly action?: { readonly label: string; readonly blocked: boolean } | undefined;
+}
+
+export interface DropLine {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
 }
 
 let ghost: ThreadContextDragGhost | null = null;
+let line: DropLine | null = null;
 const listeners = new Set<() => void>();
 
 function setGhost(next: ThreadContextDragGhost | null) {
@@ -51,13 +60,32 @@ function setGhost(next: ThreadContextDragGhost | null) {
   for (const listener of listeners) listener();
 }
 
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 export function useThreadContextDragGhost(): ThreadContextDragGhost | null {
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe,
     () => ghost,
+    () => null,
+  );
+}
+
+/** The line alone, for a drag whose preview the browser draws. */
+export function showDropLine(next: DropLine | null) {
+  if (line?.left === next?.left && line?.top === next?.top && line?.width === next?.width) return;
+  line = next;
+  for (const listener of listeners) listener();
+}
+
+export function useDropLine(): DropLine | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => line,
     () => null,
   );
 }
@@ -74,7 +102,7 @@ function findDropTarget(point: { x: number; y: number }): HTMLElement | null {
 
 export function moveThreadContextDrag(
   point: { x: number; y: number },
-  label: { title: string; count: number },
+  label: Omit<ThreadContextDragGhost, "x" | "y">,
 ) {
   const target = findDropTarget(point);
   if (target !== overTarget) {
@@ -88,6 +116,7 @@ export function moveThreadContextDrag(
 export function endThreadContextDrag() {
   overTarget?.removeAttribute(DROP_OVER_ATTRIBUTE);
   overTarget = null;
+  showDropLine(null);
   setGhost(null);
 }
 

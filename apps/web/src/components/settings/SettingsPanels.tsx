@@ -536,6 +536,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
       : []),
+    ...(settings.projectSidebarEnabled !== DEFAULT_UNIFIED_SETTINGS.projectSidebarEnabled
+      ? [gt`Project sidebar`]
+      : []),
     ...(settings.sidebarProjectGroupingMode !== DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode
       ? [gt`Project Grouping`]
       : []),
@@ -758,6 +761,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       environmentIdentificationMode: DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode,
       glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity,
       panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
+      projectSidebarEnabled: DEFAULT_UNIFIED_SETTINGS.projectSidebarEnabled,
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
@@ -946,6 +950,36 @@ export function GeneralSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection {...subsection("sidebar")}>
+        <SettingsRow
+          {...setting("project-sidebar")}
+          description={
+            <T>
+              List pinned threads, project folders and threads without a project. Turn off for the
+              classic sidebar.
+            </T>
+          }
+          resetAction={
+            settings.projectSidebarEnabled !== DEFAULT_UNIFIED_SETTINGS.projectSidebarEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset project sidebar to default`}
+                onClick={() =>
+                  updateSettings({
+                    projectSidebarEnabled: DEFAULT_UNIFIED_SETTINGS.projectSidebarEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.projectSidebarEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ projectSidebarEnabled: Boolean(checked) })
+              }
+              aria-label={gt`Project sidebar`}
+            />
+          }
+        />
         <SidebarNavigationSettings />
         <SettingsRow
           {...setting("project-grouping")}

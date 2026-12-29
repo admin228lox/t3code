@@ -28,6 +28,7 @@ import { type EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state
 import {
   formatWorkingDurationLabel,
   resolveThreadProviderStack,
+  threadRuntimeCanArchive,
   workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -42,6 +43,7 @@ import type { TimestampFormat } from "@t3tools/contracts/settings";
 import {
   AlarmClockIcon,
   AlarmClockOffIcon,
+  ArchiveIcon,
   ArrowRightLeftIcon,
   BotIcon,
   CheckIcon,
@@ -149,7 +151,7 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
-import { InlineButton } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -669,7 +671,15 @@ export function SortableThreadRow(
         ? asLaunchingThread(liveThread)
         : liveThread;
   // Keyed by variant so a card/slim switch remounts the row.
-  return <SidebarThreadRow key={rowProps.variant} {...rowProps} thread={thread} sortable={bag} />;
+  return (
+    <SidebarThreadRow
+      key={rowProps.variant}
+      {...rowProps}
+      thread={thread}
+      sortable={bag}
+      isDragSource={isDragging}
+    />
+  );
 }
 export type SidebarSweepAction = "settle" | "unsettle" | "unsnooze";
 const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
@@ -875,12 +885,56 @@ export function ThreadTopStatusLabel(props: {
   );
 }
 
+/** Statuses a tree row shows as an icon alone; the rest need the user, so they keep their words. */
+const TREE_ICON_STATUSES: ReadonlySet<keyof typeof TOP_STATUS_ICONS> = new Set([
+  "working",
+  "waiting",
+  "connection",
+  "woke",
+]);
+
+function TreeRowAction(props: {
+  label: string;
+  disabled?: boolean;
+  onClick: (event: ReactMouseEvent) => void;
+  children: ReactNode;
+}) {
+  return (
+    <SharedTooltipTrigger
+      side="right"
+      render={
+        <Button
+          size="icon-xs"
+          variant="ghost-muted"
+          aria-label={props.label}
+          aria-disabled={props.disabled || undefined}
+          // A press on a control must not lift the row it sits on.
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={props.onClick}
+        />
+      }
+      label={props.label}
+    >
+      {props.children}
+    </SharedTooltipTrigger>
+  );
+}
+
 type SidebarThreadRowProps = {
   thread: SidebarThreadSummary;
   // "folder" is a one-line row inside a boring sidebar project folder;
   // "folder-multiline" adds the card's top and bottom line items under it.
   // "outline" is a row under a thread group.
-  variant: "card" | "slim" | "folder" | "folder-multiline" | "outline";
+  // "tree" is a one-line row of the project sidebar.
+  variant: "card" | "slim" | "folder" | "folder-multiline" | "outline" | "tree";
+  /** Tree rows: the section or folder the row sits in, read by drops. */
+  treeArea?: string | undefined;
+  /** Tree rows: the row belongs to a folder, so its title lines up with the folder's name. */
+  treeIndent?: boolean | undefined;
+  /** Tree rows: pinned inside its own project. */
+  pinnedInProject?: boolean | undefined;
+  onTogglePin?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  onArchive?: ((threadRef: ScopedThreadRef) => void) | undefined;
   /** Outline rows: the last row ends the group's connector line. */
   lastInGroup?: boolean | undefined;
   /** The heading of this row's group is being dragged, and the row moves with it. */
@@ -902,6 +956,8 @@ type SidebarThreadRowProps = {
   multiplePullRequestsSupported: boolean;
   isPinned: boolean;
   sortable?: SortableThreadRowBag | undefined;
+  /** Tree rows stay in place while dragged, dimmed under the pointer's preview. */
+  isDragSource?: boolean | undefined;
   dropVerb: SidebarDropVerb | null;
   dragOverPinned: boolean;
   sweepAction: SidebarSweepAction | null;
@@ -1404,7 +1460,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       className={cn(
         "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
-        shouldRecede ? "font-normal" : "font-medium",
+        variant === "tree"
+          ? isUnread
+            ? "font-semibold"
+            : "font-normal"
+          : shouldRecede
+            ? "font-normal"
+            : "font-medium",
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
           : variant !== "slim"
@@ -1889,6 +1951,146 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     reservesWrappedTitle: titleWraps && !titleGrows,
   })}rem`;
   const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
+
+  if (variant === "tree") {
+    const isPinnedSomewhere = props.isPinned || props.pinnedInProject === true;
+    const canArchive = canOperateThread && threadRuntimeCanArchive(thread.runtime);
+    const showsActions = variantAction === "unsnooze" ? props.snoozeSupported : canOperateThread;
+    return (
+      <li
+        data-thread-item={threadKey}
+        data-sidebar-section={props.section}
+        data-tree-area={props.treeArea}
+        {...sortableRootProps}
+        {...(fileDropHandlers ?? {})}
+        className={cn(
+          "relative list-none [content-visibility:auto] [contain-intrinsic-size:auto_--spacing(8)]",
+          props.isDragSource && "opacity-40",
+        )}
+      >
+        <ThreadHoverCardTrigger
+          card={detailsTooltip}
+          disabled={isRenaming || props.preview}
+          render={
+            <div
+              ref={rowRef}
+              role="button"
+              tabIndex={0}
+              data-sidebar-row={threadKey}
+              data-sidebar-parent={props.navigationParent}
+              aria-label={accessibility.label}
+              aria-current={accessibility.current}
+              data-testid="sidebar-row-tree"
+              aria-busy={isRegeneratingTitle || undefined}
+              className={cn(
+                rowSurfaceClassName,
+                "flex h-8 items-center gap-2 pe-2.5",
+                props.treeIndent ? "ps-9" : "ps-2.5",
+              )}
+              onClick={handleClick}
+              onPointerEnter={intentPrefetch.onPointerEnter}
+              onPointerLeave={intentPrefetch.onPointerLeave}
+              onPointerDown={intentPrefetch.onPointerDown}
+              onDoubleClick={handleDoubleClick}
+              onKeyDown={handleKeyDown}
+              onContextMenu={handleContextMenu}
+            />
+          }
+        >
+          {props.pinnedInProject ? (
+            <PinIcon
+              role="img"
+              aria-label={gt`Pinned in project`}
+              className="absolute start-3 size-3 text-sidebar-muted-foreground"
+            />
+          ) : null}
+          {draftIndicator}
+          {title}
+          {hostPressureIcon}
+          {terminalStatusIcon}
+          {isRegeneratingTitle ? (
+            <span role="status" className="sr-only">
+              <T>Regenerating title</T>
+            </span>
+          ) : null}
+          <span
+            className={cn(
+              "relative ml-auto flex h-6 min-w-5 shrink-0 items-center justify-end",
+              jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
+            )}
+          >
+            <span
+              className={cn(
+                "inline-flex items-center justify-end text-xs tabular-nums text-secondary-label",
+                showsActions &&
+                  "group-any-hover/sidebar-row:hidden group-has-[button:focus-visible]/sidebar-row:hidden",
+              )}
+            >
+              {pendingSync ? (
+                <PendingSyncLabel />
+              ) : variantAction === "unsnooze" && props.snoozedUntil !== null ? (
+                <span className="inline-flex items-center gap-1 text-info-foreground">
+                  <AlarmClockIcon aria-hidden className="size-3" />
+                  <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
+                </span>
+              ) : topStatus?.icon === "done" ? (
+                <span className="size-2 rounded-full bg-info">
+                  <span className="sr-only">{topStatus.label}</span>
+                </span>
+              ) : topStatus && TREE_ICON_STATUSES.has(topStatus.icon) ? (
+                <span className={topStatus.className}>
+                  <TopStatusIcon icon={topStatus.icon} />
+                  <span className="sr-only">{topStatus.label}</span>
+                </span>
+              ) : topStatus ? (
+                <span className={cn("font-medium", topStatus.className)}>{topStatus.label}</span>
+              ) : (
+                <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+              )}
+            </span>
+            {showsActions && !isRenaming ? (
+              <span className="pointer-events-none absolute right-0 -mr-1.5 flex items-center opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:static has-[:focus-visible]:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:static group-any-hover/sidebar-row:opacity-100">
+                {variantAction === "unsnooze" ? (
+                  <TreeRowAction label={gt`Wake thread now`} onClick={handleUnsnoozeClick}>
+                    <AlarmClockOffIcon />
+                  </TreeRowAction>
+                ) : (
+                  <>
+                    {props.pinningSupported ? (
+                      <TreeRowAction
+                        label={isPinnedSomewhere ? gt`Unpin thread` : gt`Pin thread to the top`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          props.onTogglePin?.(threadRef);
+                        }}
+                      >
+                        {isPinnedSomewhere ? <PinOffIcon /> : <PinIcon />}
+                      </TreeRowAction>
+                    ) : null}
+                    <TreeRowAction
+                      label={
+                        canArchive
+                          ? gt`Archive thread`
+                          : gt`The agent is running. Archive the thread when it stops.`
+                      }
+                      disabled={!canArchive}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (canArchive) props.onArchive?.(threadRef);
+                      }}
+                    >
+                      <ArchiveIcon />
+                    </TreeRowAction>
+                  </>
+                )}
+              </span>
+            ) : null}
+            {jumpHintLabel ? <JumpHintBadge label={jumpHintLabel} /> : null}
+          </span>
+        </ThreadHoverCardTrigger>
+      </li>
+    );
+  }
 
   if (variant !== "card") {
     const outline = variant === "outline";

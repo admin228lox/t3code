@@ -359,6 +359,13 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
 
   const shortcuts = {
     "rightPanel.toggle": () => toggleRightPanel(),
+    "rightPanel.new": ({ event }) => {
+      // An open panel takes the key itself, for its New tab menu.
+      if (rightPanelOpen || !activeThreadRef) return false;
+      if (event.repeat) return;
+      requestWorkspaceFocus({ area: "panel" }, view.document);
+      useRightPanelStore.getState().openLauncher(activeThreadRef);
+    },
     "rightPanel.toggleMaximized": ({ event }) => {
       if (!event.repeat) toggleRightPanelMaximized();
     },

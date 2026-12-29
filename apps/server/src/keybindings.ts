@@ -162,6 +162,11 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
     add: defaultKeybinding("usage.period.quarter", "mod+alt+4"),
     replaceWith: defaultKeybinding("usage.period.quarter", "mod+shift+4"),
   },
+  {
+    id: "rightPanel.new:closed-panel",
+    match: { key: "mod+t", command: "rightPanel.new", when: "rightPanelOpen && !terminalFocus" },
+    replaceWith: defaultKeybinding("rightPanel.new", "mod+t"),
+  },
 ];
 
 function keybindingShortcutContext(rule: KeybindingRule): string | null {

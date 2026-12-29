@@ -315,6 +315,8 @@ interface RightPanelStoreState {
   close: (ref: ScopedThreadRef) => void;
   setMaximized: (ref: ScopedThreadRef, maximized: boolean) => void;
   toggleVisibility: (ref: ScopedThreadRef, inPopout?: boolean) => void;
+  /** Opens the panel on its launcher, keeping its tabs. */
+  openLauncher: (ref: ScopedThreadRef) => void;
   setThreadPanelOpen: (
     ref: ScopedThreadRef,
     presentation: ThreadPanelPresentation,
@@ -1770,6 +1772,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             }
             return { ...current, isOpen: !current.isOpen };
           }),
+        ),
+      openLauncher: (ref) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), ({ maximized: _maximized, ...current }) => ({
+            ...current,
+            isOpen: true,
+            activeSurfaceId: null,
+          })),
         ),
       setThreadPanelOpen: (ref, presentation, open) =>
         set((state) => ({

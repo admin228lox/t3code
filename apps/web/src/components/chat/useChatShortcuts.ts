@@ -283,6 +283,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     const isBlockedByOpenLayer =
       command === "rightPanel.close" ||
       command === "rightPanel.toggle" ||
+      command === "rightPanel.new" ||
       command === "rightPanel.toggleMaximized" ||
       command === "terminal.toggle" ||
       command === "diff.toggle" ||

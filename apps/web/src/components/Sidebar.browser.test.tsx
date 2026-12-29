@@ -109,6 +109,9 @@ function project(id: string): Project {
   };
 }
 
+// These cover the classic layout unless a test turns the project sidebar on.
+__setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, projectSidebarEnabled: false });
+
 describe("sidebar header new thread", () => {
   it.each([
     { mode: "normal", count: 2, shift: false, picker: true },
@@ -119,6 +122,7 @@ describe("sidebar header new thread", () => {
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
+      projectSidebarEnabled: false,
       boringSidebarEnabled: scenario.mode === "boring",
     });
     const projects = [project("active"), project("idle")].slice(0, scenario.count);
@@ -293,7 +297,7 @@ describe("sidebar numbered jumps", () => {
     stack.defer(() => useComposerDraftStore.setState(initial, true));
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, projectSidebarEnabled: false });
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     const web = project("web");
     vi.mocked(useProjects).mockReturnValue([web]);
@@ -358,76 +362,88 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
 
 describe("sidebar render isolation", () => {
   // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
-  it("does not re-render thread rows when a quick Mod shortcut opens and focuses the terminal", async () => {
-    using stack = new DisposableStack();
-    const activeProject = project("active");
-    const threads = Array.from({ length: 5 }, (_, index) => threadShell(activeProject.id, index));
-    const routeThreadRef: ScopedThreadRef = {
-      environmentId: activeProject.environmentId,
-      threadId: threads[0]!.id,
-    };
-    threads.unshift(threadShell(activeProject.id, 100));
-    // A real wall-clock minute tick mid-test re-renders every row and reads as a leak.
-    vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
-    vi.mocked(useProjects).mockReturnValue([activeProject]);
-    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
-    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: routeThreadRef });
-    vi.mocked(useHandleNewThread).mockReturnValue({
-      activeDraftThread: null,
-      activeThread: null,
-      defaultProjectRef: {
+  it.each([
+    { layout: "classic", projectSidebarEnabled: false },
+    { layout: "project", projectSidebarEnabled: true },
+  ])(
+    "does not re-render $layout thread rows when a quick Mod shortcut opens and focuses the terminal",
+    async ({ projectSidebarEnabled }) => {
+      using stack = new DisposableStack();
+      const previousSettings = getClientSettings();
+      stack.defer(() => __setClientSettingsForTests(previousSettings));
+      __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, projectSidebarEnabled });
+      const activeProject = project("active");
+      const threads = Array.from({ length: 5 }, (_, index) => threadShell(activeProject.id, index));
+      const routeThreadRef: ScopedThreadRef = {
         environmentId: activeProject.environmentId,
-        projectId: activeProject.id,
-      },
-      defaultProjectFallbackReady: true,
-      handleNewThread: vi.fn().mockResolvedValue(null),
-      routeDraftId: null,
-      routeThreadRef,
-    });
-    const terminal = document.createElement("div");
-    terminal.dataset.terminalOwner = "drawer";
-    const terminalInput = document.createElement("textarea");
-    terminal.append(terminalInput);
-    document.body.append(terminal);
-    stack.defer(() => terminal.remove());
-    stack.defer(() => useTerminalUiStateStore.getState().setTerminalOpen(routeThreadRef, false));
-    await using screen = await render(
-      <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-      </SidebarProvider>,
-    );
-    await expect.element(screen.getByText("Thread 4").first()).toBeInTheDocument();
-    const rowRenders = () => vi.mocked(SortableThreadRow).mock.calls.length;
+        threadId: threads[0]!.id,
+      };
+      threads.unshift(threadShell(activeProject.id, 100));
+      // A real wall-clock minute tick mid-test re-renders every row and reads as a leak.
+      vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
+      vi.mocked(useProjects).mockReturnValue([activeProject]);
+      vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+      vi.mocked(useThreadRouteTarget).mockReturnValue({
+        kind: "server",
+        threadRef: routeThreadRef,
+      });
+      vi.mocked(useHandleNewThread).mockReturnValue({
+        activeDraftThread: null,
+        activeThread: null,
+        defaultProjectRef: {
+          environmentId: activeProject.environmentId,
+          projectId: activeProject.id,
+        },
+        defaultProjectFallbackReady: true,
+        handleNewThread: vi.fn().mockResolvedValue(null),
+        routeDraftId: null,
+        routeThreadRef,
+      });
+      const terminal = document.createElement("div");
+      terminal.dataset.terminalOwner = "drawer";
+      const terminalInput = document.createElement("textarea");
+      terminal.append(terminalInput);
+      document.body.append(terminal);
+      stack.defer(() => terminal.remove());
+      stack.defer(() => useTerminalUiStateStore.getState().setTerminalOpen(routeThreadRef, false));
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+      await expect.element(screen.getByText("Thread 4").first()).toBeInTheDocument();
+      const rowRenders = () => vi.mocked(SortableThreadRow).mock.calls.length;
 
-    using _timers = fakeTimers();
-    const modifier = isMacPlatform(navigator.platform) ? "Meta" : "Control";
-    const beforeShortcut = rowRenders();
-    await userEvent.keyboard(`{${modifier}>}`);
-    await act(() => useTerminalUiStateStore.getState().setTerminalOpen(routeThreadRef, true));
-    await act(() => terminalInput.focus());
-    await userEvent.keyboard(`{/${modifier}}`);
-    await act(() => terminalInput.blur());
-    expect(
-      rowRenders() - beforeShortcut,
-      "thread rows re-rendered while opening the terminal with a quick Mod shortcut",
-    ).toBe(0);
+      using _timers = fakeTimers();
+      const modifier = isMacPlatform(navigator.platform) ? "Meta" : "Control";
+      const beforeShortcut = rowRenders();
+      await userEvent.keyboard(`{${modifier}>}`);
+      await act(() => useTerminalUiStateStore.getState().setTerminalOpen(routeThreadRef, true));
+      await act(() => terminalInput.focus());
+      await userEvent.keyboard(`{/${modifier}}`);
+      await act(() => terminalInput.blur());
+      expect(
+        rowRenders() - beforeShortcut,
+        "thread rows re-rendered while opening the terminal with a quick Mod shortcut",
+      ).toBe(0);
 
-    const jumpLabelsSince = (start: number) =>
-      vi
-        .mocked(SortableThreadRow)
-        .mock.calls.slice(start)
-        .map(([props]) => props.jumpLabel)
-        .filter((label) => label !== null);
-    const beforeHold = rowRenders();
-    await userEvent.keyboard(`{${modifier}>}`);
-    await act(() => vi.advanceTimersByTime(THREAD_JUMP_HINT_SHOW_DELAY_MS));
-    expect(jumpLabelsSince(beforeHold), "holding Mod showed no jump hints").toHaveLength(2);
-    expect(rowRenders() - beforeHold, "rows without a jump hint re-rendered").toBe(2);
-    const beforeRelease = rowRenders();
-    await userEvent.keyboard(`{/${modifier}}`);
-    expect(rowRenders()).toBeGreaterThan(beforeRelease);
-    expect(jumpLabelsSince(beforeRelease)).toEqual([]);
-  });
+      const jumpLabelsSince = (start: number) =>
+        vi
+          .mocked(SortableThreadRow)
+          .mock.calls.slice(start)
+          .map(([props]) => props.jumpLabel)
+          .filter((label) => label !== null);
+      const beforeHold = rowRenders();
+      await userEvent.keyboard(`{${modifier}>}`);
+      await act(() => vi.advanceTimersByTime(THREAD_JUMP_HINT_SHOW_DELAY_MS));
+      expect(jumpLabelsSince(beforeHold), "holding Mod showed no jump hints").toHaveLength(2);
+      expect(rowRenders() - beforeHold, "rows without a jump hint re-rendered").toBe(2);
+      const beforeRelease = rowRenders();
+      await userEvent.keyboard(`{/${modifier}}`);
+      expect(rowRenders()).toBeGreaterThan(beforeRelease);
+      expect(jumpLabelsSince(beforeRelease)).toEqual([]);
+    },
+  );
 
   it("reuses the sorted Settled shelf while only an active thread changes", async () => {
     const activeProject = project("active");
@@ -487,7 +503,11 @@ describe("sidebar render isolation", () => {
 
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarProjectSortOrder: "manual" });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      projectSidebarEnabled: false,
+      sidebarProjectSortOrder: "manual",
+    });
 
     const previousScopeKeys = useUiStateStore.getState().sidebarProjectScopeKeys;
     useUiStateStore.getState().setSidebarProjectScopeKeys([]);
@@ -646,7 +666,11 @@ describe("sidebar render isolation", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      projectSidebarEnabled: false,
+      sidebarWorkingShelfEnabled: false,
+    });
 
     const activeProject = project("active");
     const threads = ["aa", "ba", "ca", "da"].map((activeOrderKey, index) => ({
@@ -809,7 +833,11 @@ describe("sidebar settle sweep", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      projectSidebarEnabled: false,
+      sidebarWorkingShelfEnabled: false,
+    });
 
     const activeProject = project("active");
     const threads = ["aa", "ba", "ca", "da"].map((activeOrderKey, index) => ({
@@ -930,7 +958,7 @@ describe("sidebar rename", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, projectSidebarEnabled: false });
     const proj = project("t3code");
     const idle = threadShell(proj.id, 0);
     const other = threadShell(proj.id, 1);
@@ -1154,6 +1182,7 @@ describe("sidebar settled placement", () => {
     const previousSettings = getClientSettings();
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
+      projectSidebarEnabled: false,
       sidebarRowLayout: { hidden: ["projectIcon"] },
     });
     const activeProject = project("active");
@@ -1415,7 +1444,11 @@ describe("sidebar thread card layout", () => {
     stack.defer(() => style.remove());
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarRowLayout: layout });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      projectSidebarEnabled: false,
+      sidebarRowLayout: layout,
+    });
     const shortProject = project("web");
     const longName = "a-project-name-long-enough-to-crowd-any-line-it-is-placed-on";
     const remoteId = EnvironmentId.make("remote");
@@ -1605,7 +1638,7 @@ describe("sidebar thread card layout", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, projectSidebarEnabled: false });
     const proj = project("t3code");
     const workingWithSubagents = makeThreadFixture({
       environmentId: proj.environmentId,
@@ -1774,6 +1807,7 @@ describe("sidebar thread group rows", () => {
     const previousSettings = getClientSettings();
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
+      projectSidebarEnabled: false,
       sidebarRowLayout: { hidden: ["projectIcon"] },
     });
     await using _restore = {

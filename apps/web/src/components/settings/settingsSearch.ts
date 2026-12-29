@@ -516,6 +516,12 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("right side panel diff changes browser resize size every all threads")],
   },
   {
+    id: "project-sidebar",
+    title: msg("Project sidebar"),
+    to: "/settings/general",
+    searchTerms: [msg("folders threads pinned archive classic boring inbox")],
+  },
+  {
     id: "project-grouping",
     title: msg("Project grouping"),
     to: "/settings/general",
@@ -1842,7 +1848,13 @@ const SETTINGS_SUBSECTIONS = {
   },
   sidebar: {
     title: msg("Sidebar"),
-    rows: ["navigation-entries", "project-grouping", "project-order", "working-shelf"],
+    rows: [
+      "project-sidebar",
+      "navigation-entries",
+      "project-grouping",
+      "project-order",
+      "working-shelf",
+    ],
   },
   confirmations: {
     title: msg("Confirmations"),

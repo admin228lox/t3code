@@ -14,6 +14,8 @@ export type ThreadActionMenuId =
   | "project-settings"
   | "pin"
   | "unpin"
+  | "pin-in-project"
+  | "unpin-in-project"
   | "settle"
   | "unsettle"
   | "auto-settle"
@@ -155,6 +157,8 @@ export type SidebarThreadMenuState = Omit<
   "canFind" | "autoSettleEnabled" | "groups" | "supports"
 > & {
   readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
+  /** Whether the thread is pinned inside its project; undefined where the list has no such pins. */
+  readonly pinnedInProject?: boolean;
   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
   readonly confirmsDelete: boolean;
 };
@@ -171,6 +175,8 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "popout",
     "new-thread-on-branch",
     "project-settings",
+    "pin-in-project",
+    "unpin-in-project",
     "mark-unread",
     "share-guest",
     "copy",
@@ -386,6 +392,13 @@ export function buildSidebarThreadMenuItems(
             : { id: "pin" as const, label: resolve(msg({ context: "verb, pin the thread" })`Pin`) },
         ]
       : []),
+    ...(state.pinnedInProject === undefined
+      ? []
+      : [
+          state.pinnedInProject
+            ? { id: "unpin-in-project" as const, label: resolve(msg("Unpin in project")) }
+            : { id: "pin-in-project" as const, label: resolve(msg("Pin in project")) },
+        ]),
     ...(state.supports.snooze
       ? [
           state.isSnoozed

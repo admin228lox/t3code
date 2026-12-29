@@ -32,6 +32,7 @@ export interface PersistedUiState {
   sidebarProjectScopeKey?: string | null;
   sidebarProjectScopeKeys?: string[];
   sidebarExcludedEnvironmentIds?: string[];
+  projectPinnedThreadKeys?: string[];
   pullRequestMergeMethod?: string;
 }
 
@@ -40,6 +41,8 @@ export interface UiProjectState {
   projectOrder: string[];
   sidebarProjectScopeKeys: string[];
   sidebarExcludedEnvironmentIds: EnvironmentId[];
+  /** Threads pinned inside their own project folder, in display order. This device only. */
+  projectPinnedThreadKeys: string[];
 }
 
 export interface UiThreadState {
@@ -62,6 +65,7 @@ const initialState: UiState = {
   projectOrder: [],
   sidebarProjectScopeKeys: [],
   sidebarExcludedEnvironmentIds: [],
+  projectPinnedThreadKeys: [],
   threadLastVisitedAtById: {},
   defaultAdvertisedEndpointKey: null,
   pullRequestMergeMethod: "merge",
@@ -150,6 +154,7 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     sidebarExcludedEnvironmentIds: sanitizeStringArray(parsed.sidebarExcludedEnvironmentIds).filter(
       isEnvironmentId,
     ),
+    projectPinnedThreadKeys: sanitizeStringArray(parsed.projectPinnedThreadKeys),
     sidebarProjectScopeKeys: sanitizeStringArray(
       parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
     ),
@@ -223,6 +228,7 @@ export function persistState(state: UiState): boolean {
         defaultAdvertisedEndpointKey: state.defaultAdvertisedEndpointKey,
         sidebarProjectScopeKeys: state.sidebarProjectScopeKeys,
         sidebarExcludedEnvironmentIds: state.sidebarExcludedEnvironmentIds,
+        projectPinnedThreadKeys: state.projectPinnedThreadKeys,
         // Older clients read only this field.
         sidebarProjectScopeKey:
           state.sidebarProjectScopeKeys.length === 1
@@ -387,6 +393,27 @@ export function reorderProjects(
   return { ...state, projectOrder: projectOrder.concat(ordered.slice(index)) };
 }
 
+const MAX_PROJECT_PINNED_THREADS = 500;
+
+/** Pins `keys` inside their project in front of `before`, or after the other pins when it is null. */
+function pinThreadsInProject(
+  state: UiState,
+  keys: readonly string[],
+  before: string | null = null,
+): UiState {
+  const next = state.projectPinnedThreadKeys.filter((key) => !keys.includes(key));
+  const place = before === null ? -1 : next.indexOf(before);
+  next.splice(place < 0 ? next.length : place, 0, ...keys);
+  return { ...state, projectPinnedThreadKeys: next.slice(-MAX_PROJECT_PINNED_THREADS) };
+}
+
+function unpinThreadsInProject(state: UiState, keys: readonly string[]): UiState {
+  const next = state.projectPinnedThreadKeys.filter((key) => !keys.includes(key));
+  return next.length === state.projectPinnedThreadKeys.length
+    ? state
+    : { ...state, projectPinnedThreadKeys: next };
+}
+
 interface UiStateStore extends UiState {
   markThreadVisited: (threadId: string, visitedAt: string) => void;
   markThreadUnread: (threadId: string, latestTurnCompletedAt: string | null | undefined) => void;
@@ -395,6 +422,8 @@ interface UiStateStore extends UiState {
   setPullRequestMergeMethod: (method: PullRequestMergeMethod) => void;
   setProjectExpanded: (projectIds: string | readonly string[], expanded: boolean) => void;
   reorderProjects: (groups: readonly ProjectOrderGroup[], from: number, to: number) => void;
+  pinThreadsInProject: (keys: readonly string[], before?: string | null) => void;
+  unpinThreadsInProject: (keys: readonly string[]) => void;
 }
 
 // Keep only the latest local edit per key until a successful write. Other tabs
@@ -452,6 +481,8 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
   setProjectExpanded: (projectIds, expanded) =>
     set((state) => setProjectExpanded(state, projectIds, expanded)),
   reorderProjects: (groups, from, to) => set((state) => reorderProjects(state, groups, from, to)),
+  pinThreadsInProject: (keys, before) => set((state) => pinThreadsInProject(state, keys, before)),
+  unpinThreadsInProject: (keys) => set((state) => unpinThreadsInProject(state, keys)),
 }));
 
 useUiStateStore.subscribe((state, previous) => {
@@ -466,6 +497,9 @@ useUiStateStore.subscribe((state, previous) => {
   }
   if (state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds) {
     pendingPreferences.sidebarExcludedEnvironmentIds = state.sidebarExcludedEnvironmentIds;
+  }
+  if (state.projectPinnedThreadKeys !== previous.projectPinnedThreadKeys) {
+    pendingPreferences.projectPinnedThreadKeys = state.projectPinnedThreadKeys;
   }
   if (state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys) {
     pendingPreferences.sidebarProjectScopeKeys = state.sidebarProjectScopeKeys;
