@@ -4,9 +4,19 @@
 
 <h1 align="center">Slyme</h1>
 
-<p align="center">A personal fork of <a href="https://github.com/pingdotgg/t3code">T3 Code</a>, the open-source control plane for coding agents.</p>
+<p align="center">An unofficial personal fork of <a href="https://github.com/pingdotgg/t3code">T3 Code</a>, the open-source control plane for coding agents.</p>
 
-Slyme adds a sidebar where each folder is a project that holds its chats, and a Windows build that installs next to the official app. It is not affiliated with T3 Tools, Inc. The rest of this page is T3 Code's own README, and its downloads are the official apps.
+Slyme adds a sidebar where each folder is a project that holds its chats, and a Windows build that installs next to the official app. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
+
+**Download:** get `Slyme-<version>-x64.exe` from [Releases](https://github.com/admin228lox/t3code/releases). GitHub builds it from this repository's `main` branch, installs it on a clean Windows machine and opens it there before it is published. To check that a file came from this code, install [GitHub CLI](https://cli.github.com) and run:
+
+```bash
+gh attestation verify Slyme-<version>-x64.exe --repo admin228lox/t3code
+```
+
+The installer has no paid code-signing certificate, so Windows may warn about an unknown publisher. Updates are manual: install the next release over the current one.
+
+The rest of this page is T3 Code's own README, and its downloads are the official apps.
 
 ## T3 Code
 
