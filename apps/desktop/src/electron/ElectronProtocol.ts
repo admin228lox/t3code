@@ -16,7 +16,8 @@ import { unavailableHtml } from "../window/DesktopFrontendPages.ts";
 import { proxyRequest } from "./FrontendServer.ts";
 
 export const DESKTOP_HOST = "app";
-const DESKTOP_PRODUCTION_SCHEME = "t3code";
+// The link parsers accept `t3code-<letters>`; plain `t3code` belongs to the official app.
+const DESKTOP_PRODUCTION_SCHEME = "t3code-folder";
 const DESKTOP_DEVELOPMENT_SCHEME = "t3code-dev";
 
 export function getDesktopScheme(isDevelopment: boolean): string {

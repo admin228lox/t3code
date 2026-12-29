@@ -15,6 +15,16 @@ export const BRAND_ASSET_PATHS = {
   productionWebIcon192Png: "assets/prod/t3-black-web-icon-192x192.png",
   productionWebIcon512Png: "assets/prod/t3-black-web-icon-512x512.png",
 
+  forkMacIconPng: "assets/fork/macos-1024.png",
+  forkLinuxIconPng: "assets/fork/universal-1024.png",
+  forkWindowsIconIco: "assets/fork/windows.ico",
+  forkWebFaviconIco: "assets/fork/web-favicon.ico",
+  forkWebFavicon16Png: "assets/fork/web-favicon-16x16.png",
+  forkWebFavicon32Png: "assets/fork/web-favicon-32x32.png",
+  forkWebAppleTouchIconPng: "assets/fork/web-apple-touch-180.png",
+  forkWebIcon192Png: "assets/fork/web-icon-192x192.png",
+  forkWebIcon512Png: "assets/fork/web-icon-512x512.png",
+
   nightlyIconComposerProject: "assets/nightly/app-icon.icon",
   nightlyIosIconPng: "assets/nightly/nightly-ios-1024.png",
   nightlyMacIconPng: "assets/nightly/nightly-macos-1024.png",
@@ -79,12 +89,12 @@ const WEB_ICON_SOURCE_PATHS_BY_BRAND = {
     icon512Png: BRAND_ASSET_PATHS.nightlyWebIcon512Png,
   },
   production: {
-    faviconIco: BRAND_ASSET_PATHS.productionWebFaviconIco,
-    favicon16Png: BRAND_ASSET_PATHS.productionWebFavicon16Png,
-    favicon32Png: BRAND_ASSET_PATHS.productionWebFavicon32Png,
-    appleTouchIconPng: BRAND_ASSET_PATHS.productionWebAppleTouchIconPng,
-    icon192Png: BRAND_ASSET_PATHS.productionWebIcon192Png,
-    icon512Png: BRAND_ASSET_PATHS.productionWebIcon512Png,
+    faviconIco: BRAND_ASSET_PATHS.forkWebFaviconIco,
+    favicon16Png: BRAND_ASSET_PATHS.forkWebFavicon16Png,
+    favicon32Png: BRAND_ASSET_PATHS.forkWebFavicon32Png,
+    appleTouchIconPng: BRAND_ASSET_PATHS.forkWebAppleTouchIconPng,
+    icon192Png: BRAND_ASSET_PATHS.forkWebIcon192Png,
+    icon512Png: BRAND_ASSET_PATHS.forkWebIcon512Png,
   },
 } as const satisfies Record<WebAssetBrand, Record<keyof typeof WEB_ICON_TARGET_FILENAMES, string>>;
 

@@ -63,3 +63,7 @@ Android artwork is instead rendered from the same Icon Composer SVG sources by
   artwork (blueprint grid and annotations; night sky and clouds). Production uses a solid color.
 
 Rerun the export after changing a layer SVG.
+
+## Folder Code
+
+`fork/` holds the icons of this fork's desktop app. They are drawn from `fork/icon.svg`, not from an Icon Composer project, so `vp run icons:export` does not touch them. Desktop builds use them in place of the `prod/` exports, which stay for the T3 Code icon shown inside the app.
