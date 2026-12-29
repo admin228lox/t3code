@@ -30,7 +30,6 @@ const KEPT_PHRASES = [
   "people in T3 Code",
   "Everyone in T3 Code",
   "people spent in T3 Code",
-  "T3 Code Wrapped",
   // Names registered with another service or program.
   "T3 Code for GitHub",
   "Disconnect T3 Code in ChatGPT",

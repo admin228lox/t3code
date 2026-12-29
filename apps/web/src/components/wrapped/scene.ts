@@ -1,6 +1,6 @@
 /* One scene description, two renderers: inline SVG on screen and a 2D canvas for the PNG. */
 
-import { T3_WORDMARK_PATH } from "../t3WordmarkPath";
+import { SLYME_MARK_PATH, SLYME_MARK_VIEWBOX } from "../slymeMarkPath";
 
 /** A one-colour logo and the box its ink sits in. */
 export interface Mark {
@@ -14,13 +14,12 @@ export interface Mark {
   }>;
 }
 
-/* The T sits on y=93 and is 56 tall; the 3 overshoots that box slightly, as a round glyph should. */
-export const T3_MARK: Mark = {
-  x: 15.5309,
-  y: 37,
-  w: 94.3941,
-  h: 56,
-  paths: [{ d: T3_WORDMARK_PATH }],
+export const SLYME_MARK: Mark = {
+  x: SLYME_MARK_VIEWBOX.x,
+  y: SLYME_MARK_VIEWBOX.y,
+  w: SLYME_MARK_VIEWBOX.width,
+  h: SLYME_MARK_VIEWBOX.height,
+  paths: [{ d: SLYME_MARK_PATH }],
 };
 
 export const SANS =
