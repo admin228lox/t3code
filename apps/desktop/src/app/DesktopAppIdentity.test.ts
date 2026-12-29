@@ -169,8 +169,8 @@ describe("DesktopAppIdentity", () => {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         yield* identity.configure;
 
-        assert.strictEqual(calls.setName[0], "Folder Code Beta");
-        assert.strictEqual(calls.setAboutPanelOptions[0]?.applicationName, "Folder Code");
+        assert.strictEqual(calls.setName[0], "Slyme");
+        assert.strictEqual(calls.setAboutPanelOptions[0]?.applicationName, "Slyme");
       }),
       { calls },
     );

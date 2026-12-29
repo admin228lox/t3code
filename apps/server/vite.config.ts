@@ -13,6 +13,7 @@ import packageJson from "./package.json" with { type: "json" };
 import { WeightedShardSequencer } from "./src/testUtils/weightedShardSequencer.ts";
 
 // NSIS install time tracks file count, not bytes.
+import { appNamePlugin, renameServerText } from "../../scripts/lib/app-name.ts";
 import { cliAssets } from "../../scripts/lib/cli-assets.ts";
 import {
   isExternalCliDependency,
@@ -30,7 +31,9 @@ const readServerAssets = () =>
       .sort()
       .map((file) => [
         file.replaceAll("\\", "/"),
-        NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8"),
+        file.endsWith(".html")
+          ? renameServerText(NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8"))
+          : NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8"),
       ]),
   );
 
@@ -106,6 +109,7 @@ export default mergeConfig(
     },
     pack: {
       plugins: [
+        appNamePlugin("server"),
         {
           // Every server module reads its version from this manifest import.
           name: "t3code:build-version",
